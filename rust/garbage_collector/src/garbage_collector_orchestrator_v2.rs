@@ -29,7 +29,7 @@ use chroma_blockstore::RootManager;
 use chroma_error::{ChromaError, ErrorCodes};
 use chroma_log::Log;
 use chroma_storage::Storage;
-use chroma_sysdb::{sysdb::SysDb, types::GetCollectionsOptions, DatabaseOrTopology};
+use chroma_sysdb::{DatabaseOrTopology, GetCollectionsOptions, SysDb};
 use chroma_system::{
     wrap, ChannelError, ComponentContext, ComponentHandle, Dispatcher, Handler,
     OneshotMessageReceiver, Orchestrator, OrchestratorContext, PanicError, System, TaskError,
@@ -387,12 +387,13 @@ impl GarbageCollectorOrchestrator {
                         .collect::<Vec<_>>(),
                     tenant_id: collection_info.tenant_id.clone(),
                     database_id: collection_info.database_id.clone(),
+                    database_name: Some(self.database_name.as_ref().to_string()),
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
 
         self.sysdb_client
-            .mark_version_for_deletion(0, versions_to_mark)
+            .mark_version_for_deletion(0, versions_to_mark, self.database_name.clone())
             .await
             .map_err(|err| GarbageCollectorError::SysDbMethodFailed(err.to_string()))?;
 
@@ -895,6 +896,7 @@ impl GarbageCollectorOrchestrator {
                         database_id: collection_info.database_id.clone(),
                         collection_id: collection_id.to_string(),
                         versions,
+                        database_name: Some(self.database_name.as_ref().to_string()),
                     },
                 },
                 ctx.receiver(),
